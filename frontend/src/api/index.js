@@ -2,20 +2,40 @@ const BASE_URL = '/api'
 
 async function request(url, options = {}) {
   try {
-    const response = await fetch(`${BASE_URL}${url}`, {
-      headers: {
-        'Content-Type': 'application/json',
-        ...options.headers,
-      },
-      ...options,
-    })
-    const data = await response.json()
-    if (!response.ok) {
-      throw new Error(data.detail || data.message || '请求失败')
+    const headers = {}
+    if (options.body) {
+      headers['Content-Type'] = 'application/json'
     }
+    if (options.headers) {
+      Object.assign(headers, options.headers)
+    }
+
+    const response = await fetch(`${BASE_URL}${url}`, {
+      ...options,
+      headers,
+    })
+
+    const contentType = response.headers.get('content-type')
+    let data
+    if (contentType && contentType.includes('application/json')) {
+      data = await response.json()
+    } else {
+      const text = await response.text()
+      try {
+        data = JSON.parse(text)
+      } catch {
+        data = { detail: text || `HTTP ${response.status}` }
+      }
+    }
+
+    if (!response.ok) {
+      const errorMessage = data?.detail || data?.message || `请求失败 (HTTP ${response.status})`
+      throw new Error(errorMessage)
+    }
+
     return data
   } catch (error) {
-    console.error('API Error:', error)
+    console.error(`API Error [${options.method || 'GET'} ${url}]:`, error.message)
     throw error
   }
 }
