@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const apiTarget = env.VITE_API_URL || 'http://localhost:8000'
+  const apiTarget = env.VITE_API_URL || 'http://localhost:8211'
 
   return {
     plugins: [react()],
@@ -14,13 +14,25 @@ export default defineConfig(({ mode }) => {
           target: apiTarget,
           changeOrigin: true,
           logLevel: 'error',
-          onError(err, req, res) {
-            console.error('Proxy error:', err.message, 'for', req.url)
-            res.writeHead(503, { 'Content-Type': 'application/json' })
-            res.end(JSON.stringify({ detail: `后端服务不可用: ${err.message}` }))
+          configure: (proxy) => {
+            proxy.on('error', (err, req, res) => {
+              console.error(`[Proxy Error] ${req.method} ${req.url} -> ${apiTarget}: ${err.message}`)
+              if (!res.headersSent) {
+                res.writeHead(503, { 'Content-Type': 'application/json' })
+                res.end(JSON.stringify({
+                  detail: `后端服务不可用：${apiTarget}${req.url}，错误：${err.message}。请检查后端是否已启动，或修改 .env.development 中的 VITE_API_URL。`
+                }))
+              }
+            })
+            proxy.on('proxyReq', (proxyReq, req) => {
+              console.log(`[Proxy] ${req.method} ${req.url} -> ${apiTarget}${req.url}`)
+            })
           },
         },
       },
+    },
+    preview: {
+      port: 3000,
     },
   }
 })

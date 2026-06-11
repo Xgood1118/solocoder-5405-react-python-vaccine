@@ -1,4 +1,5 @@
-const BASE_URL = '/api'
+const VITE_API_URL = import.meta.env.VITE_API_URL || ''
+const BASE_URL = VITE_API_URL ? `${VITE_API_URL.replace(/\/$/, '')}/api` : '/api'
 
 async function request(url, options = {}) {
   try {
@@ -10,7 +11,8 @@ async function request(url, options = {}) {
       Object.assign(headers, options.headers)
     }
 
-    const response = await fetch(`${BASE_URL}${url}`, {
+    const fullUrl = `${BASE_URL}${url}`
+    const response = await fetch(fullUrl, {
       ...options,
       headers,
     })
@@ -35,7 +37,13 @@ async function request(url, options = {}) {
 
     return data
   } catch (error) {
-    console.error(`API Error [${options.method || 'GET'} ${url}]:`, error.message)
+    const method = options.method || 'GET'
+    const displayUrl = BASE_URL + url
+    if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
+      console.error(`API Error [${method} ${displayUrl}]: 网络连接失败，请检查后端服务是否启动，地址配置是否正确 (VITE_API_URL=${import.meta.env.VITE_API_URL || '未设置，走/dev proxy'})`)
+    } else {
+      console.error(`API Error [${method} ${displayUrl}]:`, error.message)
+    }
     throw error
   }
 }
